@@ -1,1 +1,232 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>เกมจับคู่คำศัพท์กระต่ายน้อย</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
 
+        body {
+            background: #f7f9fc;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        h1 {
+            color: #6c5ce7;
+            margin-bottom: 10px;
+            font-size: 24px;
+        }
+
+        p {
+            color: #747d8c;
+            margin-bottom: 20px;
+        }
+
+        /* กระดานเกมสี่เหลี่ยม 6 แผ่น (3 คู่) */
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(3, 120px);
+            grid-gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        /* การ์ดทรงสี่เหลี่ยม */
+        .card {
+            width: 120px;
+            height: 120px;
+            perspective: 1000px;
+            cursor: pointer;
+        }
+
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+        }
+
+        .card.flipped .card-inner {
+            transform: rotateY(180deg);
+        }
+
+        .card.matched .card-inner {
+            transform: rotateY(180deg);
+            opacity: 0.6;
+            cursor: default;
+        }
+
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.05);
+            font-weight: bold;
+            font-size: 16px;
+            padding: 10px;
+            word-break: break-word;
+        }
+
+        /* ด้านหน้าการ์ด: ชมพูไล่ฟ้าอ่อนมินิมอล + กระต่ายขาว */
+        .card-front {
+            background: linear-gradient(135deg, #ffdeeb 0%, #cbe6ff 100%);
+            color: #fff;
+            font-size: 32px; /* ขนาดอิโมจิกระต่าย */
+        }
+
+        /* ด้านหลังการ์ด (เมื่อเปิดโชว์ข้อความ) */
+        .card-back {
+            background-color: #ffffff;
+            color: #4a4a4a;
+            border: 2px solid #e8f0fe;
+            transform: rotateY(180deg);
+        }
+
+        /* ปุ่มกดใหม่ */
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            background-color: #ffb7d2;
+            color: white;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            transition: background 0.2s;
+        }
+
+        button:hover {
+            background-color: #ffa4c4;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>🐰 Word Matching Game 🐰</h1>
+    <p>จับคู่คำศัพท์และ Suffix ให้ถูกต้อง (3 คู่)</p>
+
+    <div class="game-board" id="board"></div>
+
+    <button onclick="initGame()">เล่นอีกครั้ง</button>
+
+    <script>
+        // คลังคำศัพท์ทั้งหมด
+        const allPairs = [
+            { word: "responsive", suffix: "-ive" },
+            { word: "responsible", suffix: "-ible" },
+            { word: "cautious", suffix: "-ous" },
+            { word: "engaging /\ninspiring", suffix: "-ing" },
+            { word: "realistic", suffix: "-tic" },
+            { word: "skillful", suffix: "-ful" },
+            { word: "spotless", suffix: "-less" },
+            { word: "pushy", suffix: "-y" }
+        ];
+
+        let flippedCards = [];
+        let lockBoard = false;
+
+        function initGame() {
+            const board = document.getElementById('board');
+            board.innerHTML = '';
+            flippedCards = [];
+            lockBoard = false;
+
+            // 1. สุ่มเลือกคำศัพท์มา 3 คู่จากคลัง
+            const shuffledPairs = [...allPairs].sort(() => 0.5 - Math.random());
+            const selectedPairs = shuffledPairs.slice(0, 3);
+
+            // 2. แยกชิ้นส่วนการ์ดเป็น 6 ใบ (3 Root words และ 3 Suffixes)
+            let cardsData = [];
+            selectedPairs.forEach((pair, index) => {
+                cardsData.push({ text: pair.word, id: index, type: 'word' });
+                cardsData.push({ text: pair.suffix, id: index, type: 'suffix' });
+            });
+
+            // 3. สุ่มตำแหน่งการ์ดทั้ง 6 ใบ
+            cardsData.sort(() => 0.5 - Math.random());
+
+            // 4. สร้างการ์ดแสดงผลบนหน้าจอ
+            cardsData.forEach(data => {
+                const card = document.createElement('div');
+                card.classList.add('card');
+                card.dataset.id = data.id;
+                card.dataset.type = data.type;
+
+                card.innerHTML = `
+                    <div class="card-inner">
+                        <div class="card-front">🐇</div>
+                        <div class="card-back">${data.text.replace('\n', '<br>')}</div>
+                    </div>
+                `;
+
+                card.addEventListener('click', flipCard);
+                board.appendChild(card);
+            });
+        }
+
+        function flipCard() {
+            if (lockBoard) return;
+            if (this === flippedCards[0]) return;
+            if (this.classList.contains('matched')) return;
+
+            this.classList.add('flipped');
+            flippedCards.push(this);
+
+            if (flippedCards.length === 2) {
+                checkMatch();
+            }
+        }
+
+        function checkMatch() {
+            const [card1, card2] = flippedCards;
+            // ตรวจสอบว่า id ตรงกัน (เป็นคู่กัน) แต่ประเภทต่างกัน (ไม่ใช่คลิกคำเดิมซ้ำ)
+            const isMatch = card1.dataset.id === card2.dataset.id && card1.dataset.type !== card2.dataset.type;
+
+            if (isMatch) {
+                card1.classList.add('matched');
+                card2.classList.add('matched');
+                resetTurn();
+                
+                // เช็คว่าชนะหรือยัง
+                setTimeout(() => {
+                    if (document.querySelectorAll('.card.matched').length === 6) {
+                        alert('เก่งมากยอดนักจำ! 🎉🐰 ทุกคู่ถูกต้องหมดเลยครับ');
+                    }
+                }, 500);
+            } else {
+                lockBoard = true;
+                setTimeout(() => {
+                    card1.classList.remove('flipped');
+                    card2.classList.remove('flipped');
+                    resetTurn();
+                }, 1000);
+            }
+        }
+
+        function resetTurn() {
+            flippedCards = [];
+            lockBoard = false;
+        }
+
+        // เริ่มเกมครั้งแรกเมื่อโหลดหน้าเว็บ
+        initGame();
+    </script>
+
+</body>
+</html>
